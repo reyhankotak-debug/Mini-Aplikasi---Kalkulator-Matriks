@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Matriks &amp; Aturan Cramer — Proyek 2 Aljabar Linier</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Transisi halus antar panel tab */
+    .tab-panel {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    /* Tampilan kurung matriks yang bersih */
+    .matrix-bracket {
+      position: relative;
+      display: inline-grid;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+    }
+    .matrix-bracket::before,
+    .matrix-bracket::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      border: 2.5px solid #334155;
+    }
+    .matrix-bracket::before {
+      left: 0;
+      border-right: none;
+      border-radius: 6px 0 0 6px;
+    }
+    .matrix-bracket::after {
+      right: 0;
+      border-left: none;
+      border-radius: 0 6px 6px 0;
+    }
+    /* Hilangkan spinner default input number agar lebih rapi */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Header Aplikasi -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm font-mono font-bold text-lg">
+          [A]
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Kalkulator Matriks &amp; Aturan Cramer</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Aljabar Linier &bull; Ekspansi Kofaktor, Adjoin, Cramer &amp; Hill Cipher</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+          Proyek 2 PjBL
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Notifikasi Toast (pengganti alert) -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all">
+      <span id="toast-msg"></span>
+    </div>
+
+    <!-- TAHAP 1 & 2: Pemilihan Ordo dan Input Matriks A -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-100">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Tahap 1 &amp; 2</span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">Konfigurasi Ordo &amp; Input Matriks A</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Pilih ukuran matriks persegi lalu masukkan elemen angkanya.</p>
+        </div>
+
+        <!-- Tombol Pilihan Ordo -->
+        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl self-start md:self-auto">
+          <button id="btn-ordo-2" type="button" onclick="setOrdo(2)"
+            class="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm">
+            Ordo 2&times;2
+          </button>
+          <button id="btn-ordo-3" type="button" onclick="setOrdo(3)"
+            class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+            Ordo 3&times;3
+          </button>
+        </div>
+      </div>
+
+      <!-- Area Input Matriks A -->
+      <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <span class="font-mono font-bold text-lg text-slate-700">A =</span>
+          <div id="matrix-a-container" class="matrix-bracket"></div>
+        </div>
+
+        <!-- Aksi Cepat -->
+        <div class="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 w-full sm:w-auto">
+          <button type="button" onclick="fillExample()"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer">
+            Isi Contoh
+          </button>
+          <button type="button" onclick="fillSingularExample()"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer">
+            Contoh Singular (Det=0)
+          </button>
+          <button type="button" onclick="resetMatrix()"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer">
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAHAP 3: Navigasi Tab Operasi Matriks -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Bar Navigasi Tab -->
+      <div class="border-b border-slate-200 bg-slate-50/70 px-3 sm:px-6 pt-3 overflow-x-auto">
+        <nav class="flex gap-1.5 min-w-max" aria-label="Menu Operasi Matriks">
+          <button type="button" onclick="switchTab('determinan')" id="tab-determinan"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-indigo-600 text-indigo-700 bg-white">
+            1. Determinan
+          </button>
+          <button type="button" onclick="switchTab('invers')" id="tab-invers"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-transparent text-slate-600 hover:text-slate-900">
+            2. Invers Matriks
+          </button>
+          <button type="button" onclick="switchTab('cramer')" id="tab-cramer"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-transparent text-slate-600 hover:text-slate-900">
+            3. SPL (Aturan Cramer)
+          </button>
+          <button type="button" onclick="switchTab('kriptografi')" id="tab-kriptografi"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-transparent text-slate-600 hover:text-slate-900">
+            4. Studi Kasus Kriptografi
+          </button>
+        </nav>
+      </div>
+
+      <!-- Konten Tab -->
+      <div class="p-5 sm:p-6">
+
+        <!-- PANEL 1: DETERMINAN -->
+        <div id="panel-determinan" class="tab-panel space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Determinan Matriks (Ekspansi Kofaktor)</h3>
+              <p class="text-xs sm:text-sm text-slate-500">Dihitung menggunakan ekspansi kofaktor sepanjang baris pertama.</p>
+            </div>
+            <button type="button" onclick="calculateDeterminant()"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+              Hitung Determinan
+            </button>
+          </div>
+          <div id="result-determinan" class="space-y-4"></div>
+        </div>
+
+        <!-- PANEL 2: INVERS MATRIKS -->
+        <div id="panel-invers" class="tab-panel hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Invers Matriks (Metode Adjoin)</h3>
+              <p class="text-xs sm:text-sm text-slate-500">Menggunakan rumus A<sup>-1</sup> = (1 / det(A)) &times; Adj(A).</p>
+            </div>
+            <button type="button" onclick="calculateInverse()"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+              Hitung Invers
+            </button>
+          </div>
+          <div id="result-invers" class="space-y-4"></div>
+        </div>
+
+        <!-- PANEL 3: SPL (ATURAN CRAMER) -->
+        <div id="panel-cramer" class="tab-panel hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Penyelesaian SPL (Aturan Cramer)</h3>
+              <p class="text-xs sm:text-sm text-slate-500">Masukkan vektor konstanta B untuk menyelesaikan sistem persamaan linier A &middot; x = B.</p>
+            </div>
+            <button type="button" onclick="calculateCramer()"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+              Selesaikan SPL
+            </button>
+          </div>
+
+          <!-- Input Vektor Konstanta B -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+            <span class="text-sm font-semibold text-slate-700">Vektor Konstanta (B):</span>
+            <div id="vector-b-container" class="flex items-center gap-2.5 flex-wrap"></div>
+          </div>
+
+          <div id="result-cramer" class="space-y-4"></div>
+        </div>
+
+        <!-- PANEL 4: STUDI KASUS KRIPTOGRAFI (HILL CIPHER 2x2) -->
+        <div id="panel-kriptografi" class="tab-panel hidden space-y-5">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Studi Kasus: Kriptografi Hill Cipher 2&times;2 (Mod 26)</h3>
+            <p class="text-xs sm:text-sm text-slate-500">Simulasi enkripsi dan dekripsi pesan teks (A–Z) menggunakan matriks kunci 2&times;2 yang <em>invertible</em> modulo 26.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Input Pesan & Kunci -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
+              <div>
+                <label for="crypto-text" class="block text-sm font-semibold text-slate-700 mb-1.5">Pesan Teks (Huruf A–Z)</label>
+                <input id="crypto-text" type="text" value="HALO" placeholder="Contoh: HALO"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+                <p class="text-xs text-slate-500 mt-1">Spasi/angka diabaikan. Jika panjang ganjil, otomatis ditambah huruf 'X'.</p>
+              </div>
+
+              <div>
+                <span class="block text-sm font-semibold text-slate-700 mb-2">Matriks Kunci K (2&times;2)</span>
+                <div class="flex items-center gap-3">
+                  <div class="matrix-bracket" style="grid-template-columns: repeat(2, 1fr);">
+                    <input id="key-0-0" type="number" value="3" class="w-16 h-11 text-center font-mono font-semibold text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="key-0-1" type="number" value="3" class="w-16 h-11 text-center font-mono font-semibold text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="key-1-0" type="number" value="2" class="w-16 h-11 text-center font-mono font-semibold text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="key-1-1" type="number" value="5" class="w-16 h-11 text-center font-mono font-semibold text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <div class="text-xs text-slate-500 space-y-1">
+                    <p>Default: <code>[[3,3],[2,5]]</code></p>
+                    <p>det(K) = 9 (coprime dg 26)</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2.5 pt-1">
+                <button type="button" onclick="runHillCipher('encrypt')"
+                  class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+                  Enkripsi Pesan
+                </button>
+                <button type="button" onclick="runHillCipher('decrypt')"
+                  class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+                  Dekripsi Pesan
+                </button>
+              </div>
+            </div>
+
+            <!-- Output Kriptografi -->
+            <div id="result-kriptografi" class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-center">
+              <p class="text-sm text-slate-500 text-center">Klik <strong>Enkripsi Pesan</strong> atau <strong>Dekripsi Pesan</strong> untuk melihat hasil transformasi matriks kunci.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-slate-400">
+    Kalkulator Matriks &amp; Aturan Cramer &bull; Dibuat untuk Pembelajaran Aljabar Linier
+  </footer>
+
+  <script>
+    // State global aplikasi
+    let currentOrdo = 2;
+    let activeTab = 'determinan';
+
+    // Contoh data default
+    const EXAMPLES = {
+      2: { A: [[4, 7], [2, 6]], B: [18, 12] },
+      3: {
+        A: [
+          [2, 1, -1],
+          [-3, -1, 2],
+          [-2, 1, 2],
+        ],
+        B: [8, -11, -3],
+      },
+    };
+
+    const SINGULAR_EXAMPLES = {
+      2: { A: [[2, 4], [1, 2]], B: [6, 3] },
+      3: {
+        A: [
+          [1, 2, 3],
+          [4, 5, 6],
+          [7, 8, 9],
+        ],
+        B: [1, 2, 3],
+      },
+    };
+
+    // Format angka agar bersih (bulat tampil bulat, desimal maks 4 digit tanpa nol berlebih)
+    function fmt(num) {
+      if (Math.abs(num) < 1e-10) return '0';
+      if (Number.isInteger(num)) return num.toString();
+      return parseFloat(num.toFixed(4)).toString();
+    }
+
+    // Notifikasi toast non-blocking
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    // Render grid input Matriks A
+    function renderMatrixA(data = null) {
+      const container = document.getElementById('matrix-a-container');
+      container.style.gridTemplateColumns = `repeat(${currentOrdo}, 1fr)`;
+      container.innerHTML = '';
+
+      for (let i = 0; i < currentOrdo; i++) {
+        for (let j = 0; j < currentOrdo; j++) {
+          const val = data ? data[i][j] : EXAMPLES[currentOrdo].A[i][j];
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.step = 'any';
+          input.id = `a-${i}-${j}`;
+          input.value = val;
+          input.placeholder = '0';
+          input.setAttribute('aria-label', `Baris ${i + 1} Kolom ${j + 1}`);
+          input.className =
+            'w-16 h-12 sm:w-20 sm:h-12 text-center font-mono font-semibold text-sm sm:text-base rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all';
+          container.appendChild(input);
+        }
+      }
+    }
+
+    // Render input vektor B untuk Aturan Cramer
+    function renderVectorB(data = null) {
+      const container = document.getElementById('vector-b-container');
+      container.innerHTML = '';
+      for (let i = 0; i < currentOrdo; i++) {
+        const val = data ? data[i] : EXAMPLES[currentOrdo].B[i];
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-center gap-1.5';
+        wrapper.innerHTML = `
+          <span class="font-mono text-xs text-slate-500">b<sub>${i + 1}</sub>=</span>
+          <input type="number" step="any" id="b-${i}" value="${val}"
+            class="w-16 h-10 text-center font-mono font-semibold text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        `;
+        container.appendChild(wrapper);
+      }
+    }
+
+    // Baca Matriks A dari input DOM
+    function getMatrixA() {
+      const M = [];
+      for (let i = 0; i < currentOrdo; i++) {
+        const row = [];
+        for (let j = 0; j < currentOrdo; j++) {
+          const v = parseFloat(document.getElementById(`a-${i}-${j}`).value);
+          row.push(isNaN(v) ? 0 : v);
+        }
+        M.push(row);
+      }
+      return M;
+    }
+
+    // Baca Vektor B dari input DOM
+    function getVectorB() {
+      const B = [];
+      for (let i = 0; i < currentOrdo; i++) {
+        const v = parseFloat(document.getElementById(`b-${i}`).value);
+        B.push(isNaN(v) ? 0 : v);
+      }
+      return B;
+    }
+
+    // Ubah ordo 2x2 atau 3x3
+    function setOrdo(n) {
+      currentOrdo = n;
+      const btn2 = document.getElementById('btn-ordo-2');
+      const btn3 = document.getElementById('btn-ordo-3');
+      if (n === 2) {
+        btn2.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btn3.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      } else {
+        btn3.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btn2.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      }
+      renderMatrixA(EXAMPLES[n].A);
+      renderVectorB(EXAMPLES[n].B);
+      recalculateActiveTab();
+      showToast(`Ordo diubah menjadi ${n}x${n}`);
+    }
+
+    function fillExample() {
+      renderMatrixA(EXAMPLES[currentOrdo].A);
+      renderVectorB(EXAMPLES[currentOrdo].B);
+      recalculateActiveTab();
+      showToast('Data contoh berhasil dimuat.');
+    }
+
+    function fillSingularExample() {
+      renderMatrixA(SINGULAR_EXAMPLES[currentOrdo].A);
+      renderVectorB(SINGULAR_EXAMPLES[currentOrdo].B);
+      recalculateActiveTab();
+      showToast('Contoh matriks singular (det = 0) dimuat.');
+    }
+
+    function resetMatrix() {
+      const zeros = Array.from({ length: currentOrdo }, () => Array(currentOrdo).fill(0));
+      const zeroB = Array(currentOrdo).fill(0);
+      renderMatrixA(zeros);
+      renderVectorB(zeroB);
+      document.getElementById('result-determinan').innerHTML = '';
+      document.getElementById('result-invers').innerHTML = '';
+      document.getElementById('result-cramer').innerHTML = '';
+      showToast('Matriks telah direset ke 0.');
+    }
+
+    // Ganti tab operasi
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.className =
+          'tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-transparent text-slate-600 hover:text-slate-900';
+      });
+      document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+      document.getElementById(`tab-${tabId}`).className =
+        'tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition-all cursor-pointer border-indigo-600 text-indigo-700 bg-white';
+      recalculateActiveTab();
+    }
+
+    function recalculateActiveTab() {
+      if (activeTab === 'determinan') calculateDeterminant();
+      else if (activeTab === 'invers') calculateInverse();
+      else if (activeTab === 'cramer') calculateCramer();
+    }
+
+    // Helper: Render HTML matriks read-only
+    function matrixToHTML(M) {
+      const n = M.length;
+      const cells = M.flat()
+        .map(
+          (val) =>
+            `<div class="min-w-[3.2rem] px-2 py-1.5 text-center font-mono text-sm font-semibold text-slate-800 bg-slate-50 rounded-md">${fmt(val)}</div>`
+        )
+        .join('');
+      return `<div class="matrix-bracket" style="grid-template-columns: repeat(${n}, 1fr);">${cells}</div>`;
+    }
+
+    // Fungsi matematika murni
+    function getMinor(M, r, c) {
+      return M.filter((_, i) => i !== r).map((row) => row.filter((_, j) => j !== c));
+    }
+
+    function det(M) {
+      const n = M.length;
+      if (n === 1) return M[0][0];
+      if (n === 2) return M[0][0] * M[1][1] - M[0][1] * M[1][0];
+      let total = 0;
+      for (let c = 0; c < n; c++) {
+        const sign = c % 2 === 0 ? 1 : -1;
+        total += sign * M[0][c] * det(getMinor(M, 0, c));
+      }
+      return total;
+    }
+
+    function cofactorMatrix(M) {
+      const n = M.length;
+      if (n === 2) {
+        return [
+          [M[1][1], -M[1][0]],
+          [-M[0][1], M[0][0]],
+        ];
+      }
+      const C = [];
+      for (let r = 0; r < n; r++) {
+        const row = [];
+        for (let c = 0; c < n; c++) {
+          const sign = (r + c) % 2 === 0 ? 1 : -1;
+          row.push(sign * det(getMinor(M, r, c)));
+        }
+        C.push(row);
+      }
+      return C;
+    }
+
+    function transpose(M) {
+      return M[0].map((_, c) => M.map((row) => row[c]));
+    }
+
+    // 1. Hitung Determinan + Langkah Ekspansi Kofaktor
+    function calculateDeterminant() {
+      const A = getMatrixA();
+      const d = det(A);
+      let stepsHTML = '';
+
+      if (currentOrdo === 2) {
+        const ad = A[0][0] * A[1][1];
+        const bc = A[0][1] * A[1][0];
+        stepsHTML = `
+          <div class="font-mono text-sm space-y-1.5 text-slate-700">
+            <p>det(A) = (a<sub>11</sub> &middot; a<sub>22</sub>) - (a<sub>12</sub> &middot; a<sub>21</sub>)</p>
+            <p>det(A) = (${fmt(A[0][0])} &middot; ${fmt(A[1][1])}) - (${fmt(A[0][1])} &middot; ${fmt(A[1][0])})</p>
+            <p>det(A) = ${fmt(ad)} - (${fmt(bc)}) = <strong>${fmt(d)}</strong></p>
+          </div>`;
+      } else {
+        const m0 = getMinor(A, 0, 0);
+        const m1 = getMinor(A, 0, 1);
+        const m2 = getMinor(A, 0, 2);
+        const d0 = det(m0);
+        const d1 = det(m1);
+        const d2 = det(m2);
+        const t0 = A[0][0] * d0;
+        const t1 = -A[0][1] * d1;
+        const t2 = A[0][2] * d2;
+
+        stepsHTML = `
+          <div class="font-mono text-xs sm:text-sm space-y-2 text-slate-700">
+            <p>Ekspansi baris ke-1: det(A) = +a<sub>11</sub>&middot;|M<sub>11</sub>| - a<sub>12</sub>&middot;|M<sub>12</sub>| + a<sub>13</sub>&middot;|M<sub>13</sub>|</p>
+            <p>&bull; |M<sub>11</sub>| = (${fmt(m0[0][0])}&middot;${fmt(m0[1][1])}) - (${fmt(m0[0][1])}&middot;${fmt(m0[1][0])}) = ${fmt(d0)}</p>
+            <p>&bull; |M<sub>12</sub>| = (${fmt(m1[0][0])}&middot;${fmt(m1[1][1])}) - (${fmt(m1[0][1])}&middot;${fmt(m1[1][0])}) = ${fmt(d1)}</p>
+            <p>&bull; |M<sub>13</sub>| = (${fmt(m2[0][0])}&middot;${fmt(m2[1][1])}) - (${fmt(m2[0][1])}&middot;${fmt(m2[1][0])}) = ${fmt(d2)}</p>
+            <p class="pt-1 border-t border-slate-200">det(A) = (${fmt(A[0][0])} &middot; ${fmt(d0)}) - (${fmt(A[0][1])} &middot; ${fmt(d1)}) + (${fmt(A[0][2])} &middot; ${fmt(d2)})</p>
+            <p>det(A) = ${fmt(t0)} + (${fmt(t1)}) + (${fmt(t2)}) = <strong>${fmt(d)}</strong></p>
+          </div>`;
+      }
+
+      document.getElementById('result-determinan').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Langkah Perhitungan</h4>
+            ${stepsHTML}
+          </div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 flex flex-col items-center justify-center text-center">
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Hasil Determinan</span>
+            <span class="text-3xl font-mono font-bold text-indigo-900 mt-1">${fmt(d)}</span>
+            <span class="text-xs mt-2 px-2.5 py-0.5 rounded-full ${Math.abs(d) < 1e-10 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${Math.abs(d) < 1e-10 ? 'Matriks Singular' : 'Non-Singular (Invertible)'}
+            </span>
+          </div>
+        </div>`;
+    }
+
+    // 2. Hitung Invers Matriks (Kofaktor -> Adjoin -> Invers)
+    function calculateInverse() {
+      const A = getMatrixA();
+      const d = det(A);
+      const container = document.getElementById('result-invers');
+
+      if (Math.abs(d) < 1e-10) {
+        container.innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 flex items-start gap-3">
+            <div class="text-amber-600 font-bold text-lg">!</div>
+            <div>
+              <h4 class="font-bold text-amber-900">Matriks Singular — Tidak Memiliki Invers</h4>
+              <p class="text-sm text-amber-800 mt-1">Nilai determinan matriks A adalah <strong>0</strong>. Sesuai sifat aljabar linier, pembagian dengan nol tidak terdefinisi sehingga matriks ini tidak memiliki invers (A<sup>-1</sup>).</p>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const C = cofactorMatrix(A);
+      const Adj = transpose(C);
+      const Inv = Adj.map((row) => row.map((v) => v / d));
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">1. Matriks Kofaktor (C)</span>
+            ${matrixToHTML(C)}
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">2. Matriks Adjoin (C<sup>T</sup>)</span>
+            ${matrixToHTML(Adj)}
+          </div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1">3. Invers Matriks (A<sup>-1</sup>)</span>
+            <span class="text-xs text-indigo-600 mb-2 font-mono">1 / ${fmt(d)} &times; Adj(A)</span>
+            ${matrixToHTML(Inv)}
+          </div>
+        </div>`;
+    }
+
+    // 3. Selesaikan SPL via Aturan Cramer
+    function calculateCramer() {
+      const A = getMatrixA();
+      const B = getVectorB();
+      const D = det(A);
+      const container = document.getElementById('result-cramer');
+
+      if (Math.abs(D) < 1e-10) {
+        container.innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 flex items-start gap-3">
+            <div class="text-amber-600 font-bold text-lg">!</div>
+            <div>
+              <h4 class="font-bold text-amber-900">Aturan Cramer Tidak Dapat Diterapkan</h4>
+              <p class="text-sm text-amber-800 mt-1">Determinan utama <strong>D = 0</strong>. SPL ini tidak memiliki solusi tunggal (bisa tak hingga solusi atau tidak ada solusi).</p>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const labels = ['x', 'y', 'z'];
+      const detCards = [
+        `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+          <div class="text-xs font-semibold text-slate-500">Determinan Utama (D)</div>
+          <div class="text-xl font-mono font-bold text-slate-900 mt-1">${fmt(D)}</div>
+        </div>`,
+      ];
+      const solCards = [];
+
+      for (let col = 0; col < currentOrdo; col++) {
+        const Ai = A.map((row) => [...row]);
+        for (let row = 0; row < currentOrdo; row++) {
+          Ai[row][col] = B[row];
+        }
+        const Di = det(Ai);
+        const xi = Di / D;
+
+        detCards.push(`
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+            <div class="text-xs font-semibold text-slate-500">D<sub>${labels[col]}</sub></div>
+            <div class="text-xl font-mono font-bold text-slate-900 mt-1">${fmt(Di)}</div>
+          </div>`);
+
+        solCards.push(`
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-center">
+            <div class="text-xs font-semibold text-indigo-600">x<sub>${col + 1}</sub> = D<sub>${labels[col]}</sub> / D</div>
+            <div class="text-xs font-mono text-indigo-500 mt-0.5">${fmt(Di)} / ${fmt(D)}</div>
+            <div class="text-2xl font-mono font-bold text-indigo-900 mt-1">${fmt(xi)}</div>
+          </div>`);
+      }
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-${currentOrdo + 1} gap-3">
+            ${detCards.join('')}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-${currentOrdo} gap-3">
+            ${solCards.join('')}
+          </div>
+        </div>`;
+    }
+
+    // 4. Hill Cipher 2x2 (Mod 26)
+    function mod(n, m) {
+      return ((n % m) + m) % m;
+    }
+
+    function modInverse(a, m) {
+      a = mod(a, m);
+      for (let x = 1; x < m; x++) {
+        if ((a * x) % m === 1) return x;
+      }
+      return null;
+    }
+
+    function runHillCipher(mode) {
+      const rawText = document.getElementById('crypto-text').value;
+      let cleanText = rawText.toUpperCase().replace(/[^A-Z]/g, '');
+      const resultEl = document.getElementById('result-kriptografi');
+
+      if (!cleanText) {
+        resultEl.innerHTML = `<p class="text-sm text-rose-600 font-medium text-center">Masukkan minimal 1 huruf (A–Z).</p>`;
+        return;
+      }
+
+      if (cleanText.length % 2 !== 0) {
+        cleanText += 'X';
+      }
+
+      const K = [
+        [parseInt(document.getElementById('key-0-0').value) || 0, parseInt(document.getElementById('key-0-1').value) || 0],
+        [parseInt(document.getElementById('key-1-0').value) || 0, parseInt(document.getElementById('key-1-1').value) || 0],
+      ];
+
+      const d = K[0][0] * K[1][1] - K[0][1] * K[1][0];
+      const dMod = mod(d, 26);
+      const dInv = modInverse(dMod, 26);
+
+      if (dInv === null) {
+        resultEl.innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+            <strong>Kunci Tidak Valid untuk Mod 26!</strong><br/>
+            Determinan kunci adalah <strong>${d}</strong> (mod 26 = ${dMod}), yang tidak relatif prima dengan 26 sehingga tidak memiliki invers mod 26 untuk dekripsi.
+          </div>`;
+        return;
+      }
+
+      let activeK = K;
+      if (mode === 'decrypt') {
+        activeK = [
+          [mod(K[1][1] * dInv, 26), mod(-K[0][1] * dInv, 26)],
+          [mod(-K[1][0] * dInv, 26), mod(K[0][0] * dInv, 26)],
+        ];
+      }
+
+      let output = '';
+      const pairs = [];
+      for (let i = 0; i < cleanText.length; i += 2) {
+        const p1 = cleanText.charCodeAt(i) - 65;
+        const p2 = cleanText.charCodeAt(i + 1) - 65;
+        const c1 = mod(activeK[0][0] * p1 + activeK[0][1] * p2, 26);
+        const c2 = mod(activeK[1][0] * p1 + activeK[1][1] * p2, 26);
+        const outPair = String.fromCharCode(c1 + 65) + String.fromCharCode(c2 + 65);
+        output += outPair;
+        pairs.push(`${cleanText[i]}${cleanText[i + 1]} (${p1},${p2}) &rarr; <strong>${outPair}</strong> (${c1},${c2})`);
+      }
+
+      const badgeClass = mode === 'encrypt' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800';
+      const label = mode === 'encrypt' ? 'Hasil Enkripsi (Ciphertext)' : 'Hasil Dekripsi (Plaintext)';
+
+      resultEl.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${badgeClass}">${label}</span>
+            <span class="text-xs font-mono text-slate-500">det(K)=${d} &bull; inv mod 26=${dInv}</span>
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl p-4 font-mono text-2xl font-bold tracking-widest text-center">
+            ${output}
+          </div>
+          <div class="text-xs text-slate-600 font-mono space-y-1 bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div class="font-semibold text-slate-700 mb-1">Proses Pasangan Huruf:</div>
+            ${pairs.map((p) => `<div>&bull; ${p}</div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // Inisialisasi saat halaman dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMatrixA(EXAMPLES[2].A);
+      renderVectorB(EXAMPLES[2].B);
+      calculateDeterminant();
+    });
+  </script>
+</body>
+</html>
